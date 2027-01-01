@@ -1,0 +1,67 @@
+name: Build and Deploy NOWRANK to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  # Weekly Monday 01:00 KST (Sunday 16:00 UTC):
+  # - Runs AFTER GenRank's Sunday 22:00 KST follow-up batch completes (~22:15 KST)
+  # - Avoids Sunday KST reduced API quota (100/day, 10/min); Monday resets to 1,000/day, 30/min
+  schedule:
+    - cron: '0 16 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Refresh GenRank weekly snapshot (if secret configured)
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: |
+          if [ -n "$GENRANK_API_KEY" ]; then
+            echo "Refreshing GenRank snapshot from API v2..."
+            npm run data:refresh || echo "::warning::GenRank refresh failed; falling back to committed snapshot in public/data."
+          else
+            echo "GENRANK_API_KEY secret is not configured; using committed snapshot in public/data."
+          fi
+
+      - name: Build static site
+        run: npm run build
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

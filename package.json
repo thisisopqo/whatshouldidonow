@@ -1,0 +1,29 @@
+{
+  "name": "nowrank",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "NOWRANK — 지금 이 시간, 남들은 뭐 하고 있을까? GenRank 다중 AI 교차검증 시간·기념일 의사결정 코파일럿",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "data:build": "node scripts/build-data.mjs",
+    "data:refresh": "node scripts/build-data.mjs --refresh"
+  },
+  "dependencies": {
+    "framer-motion": "^15.1.0",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.7",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "tailwindcss": "^4.1.7",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
