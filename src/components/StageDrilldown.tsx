@@ -39,6 +39,7 @@ interface ActivityDrilldownProps {
   pct: number;
   backLabel: string;
   manifest: ManifestData | null;
+  catCache: Record<string, CategoryShard>;
   onBack: () => void;
   onSelectCategory: (categoryKey: string, label: string, regionalLeaf?: string) => void;
 }
@@ -55,6 +56,7 @@ export function ActivityDrilldown({
   pct,
   backLabel,
   manifest,
+  catCache,
   onBack,
   onSelectCategory,
 }: ActivityDrilldownProps) {
@@ -85,17 +87,17 @@ export function ActivityDrilldown({
   const subsWithLiveMetrics = useMemo(() => {
     const raw = activity.subCategories.map((sub) => {
       const meta = manifestMap.get(sub.categoryKey);
-      const qCount = meta ? meta.questions + meta.regional_questions : sub.weight;
-      return { sub, meta, qCount: Math.max(1, qCount) };
+      const shard = catCache[sub.categoryKey];
+      // Compute real AI recommendation rate from top 3 brands (mentions / trials * 100)
+      const topWithTrials = (shard?.items || []).slice(0, 3).filter((i) => i.total_trials > 0);
+      const mentionsSum = topWithTrials.reduce((s, i) => s + i.total_mentions, 0);
+      const trialsSum = topWithTrials.reduce((s, i) => s + i.total_trials, 0);
+      const aiRate = trialsSum > 0 ? Number(((mentionsSum / trialsSum) * 100).toFixed(1)) : null;
+      const totalBrands = shard?.meta.total_brands ?? null;
+      return { sub, meta, aiRate, totalBrands, visualFlex: Math.max(12, aiRate ?? 20) };
     });
-    const totalQ = raw.reduce((s, x) => s + x.qCount, 0) || 1;
-    return raw.map((x) => ({
-      ...x,
-      livePct: Math.max(1, Math.round((x.qCount / totalQ) * 100)),
-      // Smooth sqrt-weighted flex share so extreme ratios remain legible while reflecting real order
-      visualFlex: Math.sqrt(x.qCount),
-    }));
-  }, [activity.subCategories, manifestMap]);
+    return raw;
+  }, [activity.subCategories, manifestMap, catCache]);
 
   return (
     <div className="grid gap-6 lg:grid-cols-12 items-stretch">
@@ -136,7 +138,7 @@ export function ActivityDrilldown({
         </div>
 
         <p className={`mt-8 text-xs font-semibold ${activity.mutedColor} opacity-85`}>
-          오른쪽 비율은 실제 GenRank 측정 질문 수 기준입니다 →
+          오른쪽 %는 각 카테고리 대표 TOP 3의 6개 AI 평균 추천 비율(언급/시도)입니다 →
         </p>
       </motion.div>
 
@@ -165,9 +167,9 @@ export function ActivityDrilldown({
               })}
             </motion.div>
 
-            {/* Proportional stacked cards based on real GenRank question volume */}
+            {/* Proportional stacked cards based on real AI recommendation rate */}
             <div className="flex-1 flex flex-col gap-3 min-w-0">
-              {subsWithLiveMetrics.map(({ sub, meta, qCount, livePct, visualFlex }, idx) => {
+              {subsWithLiveMetrics.map(({ sub, meta, aiRate, totalBrands, visualFlex }, idx) => {
                 const tone = SUB_TONES[idx % SUB_TONES.length];
                 const myMorphKey = `subcat-card-${sub.categoryKey}`;
 
@@ -197,9 +199,9 @@ export function ActivityDrilldown({
                             </h3>
                             <span
                               className="rounded-full bg-white/75 px-2.5 py-0.5 font-mono text-xs font-extrabold"
-                              title={`GenRank 실측 질문 ${qCount}개 (비중 ${livePct}%)`}
+                              title="6개 AI 서피스에서 대표 TOP 3가 실제로 추천된 비율 (mentions ÷ trials)"
                             >
-                              {livePct}% · 질문 {qCount}개
+                              {aiRate !== null ? `AI 추천 ${aiRate}%` : '불러오는 중'}
                             </span>
                             {sub.regionalLeaf && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold text-[#1B9F6C]">
@@ -209,6 +211,7 @@ export function ActivityDrilldown({
                           </div>
                           <p className={`mt-1 text-xs sm:text-sm font-medium ${tone.sub}`}>
                             {sub.sublabel}
+                            {totalBrands !== null ? ` · 측정 브랜드 ${totalBrands.toLocaleString()}개` : ''}
                           </p>
                         </div>
 

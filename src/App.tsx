@@ -729,6 +729,7 @@ export default function App() {
                     pct={isWeekend ? currentActivity.pctWeekend : currentActivity.pctWeekday}
                     backLabel={backLabel}
                     manifest={manifest}
+                    catCache={catCache}
                     onBack={goBack}
                     onSelectCategory={handleOpenCategory}
                   />
